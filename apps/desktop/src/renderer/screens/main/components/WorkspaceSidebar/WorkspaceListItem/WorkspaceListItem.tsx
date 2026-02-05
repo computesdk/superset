@@ -19,6 +19,7 @@ import { useMemo, useState } from "react";
 import { useDrag, useDrop } from "react-dnd";
 import { HiMiniXMark } from "react-icons/hi2";
 import {
+	LuCloud,
 	LuCopy,
 	LuEye,
 	LuEyeOff,
@@ -112,6 +113,10 @@ export function WorkspaceListItem({
 		onError: (error) =>
 			toast.error(`Failed to update unread status: ${error.message}`),
 	});
+	const openUrl = electronTrpc.external.openUrl.useMutation({
+		onError: (error) => toast.error(`Failed to open URL: ${error.message}`),
+	});
+	const createSandbox = electronTrpc.sandbox.createFromWorkspace.useMutation();
 
 	// Shared delete logic
 	const { showDeleteDialog, setShowDeleteDialog, handleDeleteClick } =
@@ -201,6 +206,21 @@ export function WorkspaceListItem({
 				toast.error("Failed to copy path");
 			}
 		}
+	};
+
+	const handleCreateSandbox = () => {
+		toast.promise(createSandbox.mutateAsync({ workspaceId: id }), {
+			loading: "Creating sandbox...",
+			success: (result) => {
+				const url = result.magicLinkUrl ?? result.sandboxUrl;
+				if (url) {
+					openUrl.mutate(url);
+				}
+				return "Sandbox ready";
+			},
+			error: (error) =>
+				error instanceof Error ? error.message : "Failed to create sandbox",
+		});
 	};
 
 	// Drag and drop
@@ -596,6 +616,13 @@ export function WorkspaceListItem({
 		</ContextMenuItem>
 	);
 
+	const createSandboxMenuItem = (
+		<ContextMenuItem onSelect={handleCreateSandbox}>
+			<LuCloud className="size-4 mr-2" strokeWidth={STROKE_WIDTH} />
+			Create Sandbox
+		</ContextMenuItem>
+	);
+
 	// Wrap with context menu and hover card
 	if (isBranchWorkspace) {
 		return (
@@ -614,6 +641,7 @@ export function WorkspaceListItem({
 							<LuCopy className="size-4 mr-2" strokeWidth={STROKE_WIDTH} />
 							Copy Path
 						</ContextMenuItem>
+						{createSandboxMenuItem}
 						<ContextMenuSeparator />
 						{unreadMenuItem}
 					</ContextMenuContent>
@@ -656,6 +684,7 @@ export function WorkspaceListItem({
 							<LuCopy className="size-4 mr-2" strokeWidth={STROKE_WIDTH} />
 							Copy Path
 						</ContextMenuItem>
+						{createSandboxMenuItem}
 						<ContextMenuSeparator />
 						{unreadMenuItem}
 					</ContextMenuContent>

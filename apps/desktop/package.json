@@ -106,6 +106,7 @@
 		"better-sqlite3": "12.5.0",
 		"bindings": "^1.5.0",
 		"clsx": "^2.1.1",
+		"computesdk": "^2.0.0",
 		"culori": "^4.0.2",
 		"date-fns": "^4.1.0",
 		"default-shell": "^2.2.0",
