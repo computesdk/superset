@@ -99,6 +99,10 @@ export function NewWorkspaceModal() {
 		electronTrpc.settings.getBranchPrefix.useQuery();
 	const { data: gitInfo } = electronTrpc.settings.getGitInfo.useQuery();
 	const createWorkspace = useCreateWorkspace();
+	const createSandbox = electronTrpc.sandbox.createFromWorkspace.useMutation();
+	const openUrl = electronTrpc.external.openUrl.useMutation({
+		onError: (error) => toast.error(`Failed to open URL: ${error.message}`),
+	});
 	const openNew = useOpenNew();
 
 	const resolvedPrefix = useMemo(() => {
@@ -170,11 +174,15 @@ export function NewWorkspaceModal() {
 		if (
 			e.key === "Enter" &&
 			!e.shiftKey &&
-			mode === "new" &&
+			(mode === "new" || mode === "cloud") &&
 			selectedProjectId &&
 			!createWorkspace.isPending
 		) {
 			e.preventDefault();
+			if (mode === "cloud") {
+				handleCreateCloudWorkspace();
+				return;
+			}
 			handleCreateWorkspace();
 		}
 	};
@@ -249,6 +257,43 @@ export function NewWorkspaceModal() {
 				err instanceof Error ? err.message : "Failed to create workspace",
 			);
 		}
+	};
+
+	const handleCreateCloudWorkspace = () => {
+		if (!selectedProjectId) return;
+
+		const workspaceName = title.trim() || undefined;
+
+		toast.promise(
+			(async () => {
+				const result = await createWorkspace.mutateAsync({
+					projectId: selectedProjectId,
+					name: workspaceName,
+					branchName: branchSlug || undefined,
+					baseBranch: effectiveBaseBranch || undefined,
+					applyPrefix,
+				});
+				const sandboxResult = await createSandbox.mutateAsync({
+					workspaceId: result.workspace.id,
+				});
+				return sandboxResult;
+			})(),
+			{
+				loading: "Creating cloud workspace...",
+				success: (result) => {
+					const url = result.magicLinkUrl ?? result.sandboxUrl;
+					if (url) {
+						openUrl.mutate(url);
+					}
+					handleClose();
+					return "Cloud workspace ready";
+				},
+				error: (error) =>
+					error instanceof Error
+						? error.message
+						: "Failed to create cloud workspace",
+			},
+		);
 	};
 
 	return (
@@ -343,13 +388,22 @@ export function NewWorkspaceModal() {
 						</div>
 
 						<div className="px-4 pb-4">
-							{mode === "new" && (
+							{(mode === "new" || mode === "cloud") && (
 								<div className="space-y-3">
+									{mode === "cloud" && (
+										<div className="text-xs text-muted-foreground">
+											Create a cloud sandbox from a new worktree.
+										</div>
+									)}
 									<Input
 										ref={titleInputRef}
 										id="title"
 										className="h-9 text-sm"
-										placeholder="Feature name (press Enter to create)"
+										placeholder={
+											mode === "cloud"
+												? "Feature name (press Enter to create cloud workspace)"
+												: "Feature name (press Enter to create)"
+										}
 										value={title}
 										onChange={(e) => setTitle(e.target.value)}
 									/>
@@ -507,10 +561,20 @@ export function NewWorkspaceModal() {
 
 									<Button
 										className="w-full h-8 text-sm"
-										onClick={handleCreateWorkspace}
-										disabled={createWorkspace.isPending || isBranchesError}
+										onClick={
+											mode === "cloud"
+												? handleCreateCloudWorkspace
+												: handleCreateWorkspace
+										}
+										disabled={
+											(mode === "cloud"
+												? createWorkspace.isPending || createSandbox.isPending
+												: createWorkspace.isPending) || isBranchesError
+										}
 									>
-										Create Workspace
+										{mode === "cloud"
+											? "Create Cloud Workspace"
+											: "Create Workspace"}
 									</Button>
 								</div>
 							)}
@@ -519,14 +583,6 @@ export function NewWorkspaceModal() {
 									projectId={selectedProjectId}
 									onOpenSuccess={handleClose}
 								/>
-							)}
-							{mode === "cloud" && (
-								<div className="flex flex-col items-center justify-center py-8 text-center">
-									<div className="text-sm font-medium text-foreground mb-1">
-										Cloud Workspaces
-									</div>
-									<p className="text-xs text-muted-foreground">Coming soon</p>
-								</div>
 							)}
 						</div>
 					</>
