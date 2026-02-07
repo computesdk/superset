@@ -13,6 +13,7 @@
  * - Local + cloud workspaces can coexist
  */
 
+import { CloudWorkspaceRuntime } from "./cloud";
 import { LocalWorkspaceRuntime } from "./local";
 import type { WorkspaceRuntime, WorkspaceRuntimeRegistry } from "./types";
 
@@ -28,6 +29,13 @@ import type { WorkspaceRuntime, WorkspaceRuntimeRegistry } from "./types";
  */
 class DefaultWorkspaceRuntimeRegistry implements WorkspaceRuntimeRegistry {
 	private localRuntime: LocalWorkspaceRuntime | null = null;
+	private cloudRuntime: CloudWorkspaceRuntime | null = null;
+
+	private getRuntimeMode(): "local" | "cloud" {
+		return process.env.SUPERSET_WORKSPACE_RUNTIME === "cloud"
+			? "cloud"
+			: "local";
+	}
 
 	/**
 	 * Get the runtime for a specific workspace.
@@ -36,7 +44,7 @@ class DefaultWorkspaceRuntimeRegistry implements WorkspaceRuntimeRegistry {
 	 * Future: will check workspace metadata to select local vs cloud.
 	 */
 	getForWorkspaceId(_workspaceId: string): WorkspaceRuntime {
-		// Currently all workspaces use the local runtime
+		// Currently all workspaces use the default runtime
 		// Future: check workspace metadata for cloudWorkspaceId to select cloud runtime
 		return this.getDefault();
 	}
@@ -48,6 +56,13 @@ class DefaultWorkspaceRuntimeRegistry implements WorkspaceRuntimeRegistry {
 	 * The runtime instance is cached for the lifetime of the process.
 	 */
 	getDefault(): WorkspaceRuntime {
+		if (this.getRuntimeMode() === "cloud") {
+			if (!this.cloudRuntime) {
+				this.cloudRuntime = new CloudWorkspaceRuntime();
+			}
+			return this.cloudRuntime;
+		}
+
 		if (!this.localRuntime) {
 			this.localRuntime = new LocalWorkspaceRuntime();
 		}

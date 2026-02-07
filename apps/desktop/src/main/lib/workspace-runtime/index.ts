@@ -13,6 +13,7 @@
  * ```
  */
 
+export { CloudWorkspaceRuntime } from "./cloud";
 export { LocalWorkspaceRuntime } from "./local";
 export {
 	getWorkspaceRuntimeRegistry,
